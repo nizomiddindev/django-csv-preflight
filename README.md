@@ -61,6 +61,14 @@ Line 5: Invalid value in language: Value 'xx' is not a valid choice.
 
 Each column is checked against the field with the same name: its type, maximum length, choices, validators, and `unique=True`. A column can be left out if its field allows blanks or has a default. Use `--required` and `--unique` for anything the model does not cover.
 
+If a column can't follow its rules yet, add `--skip` to ignore all of the model's rules for it. Repeat it for more columns:
+
+```bash
+python manage.py csv_preflight path/to/students.csv --model school.Student --skip grade
+```
+
+Rules from `--required` and `--unique` still apply to a skipped column. A name that is not a field of the model is an error.
+
 Foreign keys, rules across several fields, and columns that match no field are not checked. The command itself does not query the database. Django writes the "Invalid value" messages and some of them repeat the value from the file, so treat the output like the data itself.
 
 ## What gets checked

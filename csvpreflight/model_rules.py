@@ -5,12 +5,18 @@ from django.core.exceptions import ValidationError
 from django.db.models import NOT_PROVIDED
 
 
-def rules_from_model(model):
+def rules_from_model(model, skip=()):
     """Return ``validate`` arguments for the model's columns.
 
-    Relations are skipped because checking them would query the database.
+    Relations are skipped because checking them would query the database. The names in ``skip``
+    get no rules either, and a name that is not a field of the model raises ``ValueError``.
     """
-    fields = [field for field in model._meta.concrete_fields if not field.is_relation]
+    # Relations count as fields here, so naming one in ``skip`` is allowed.
+    names = {field.name for field in [*model._meta.fields, *model._meta.many_to_many]}
+    unknown = [name for name in dict.fromkeys(skip) if name not in names]
+    if unknown:
+        raise ValueError(f"Not a field of {model._meta.label}: {', '.join(unknown)}")
+    fields = [field for field in model._meta.concrete_fields if not field.is_relation and field.name not in skip]
     return {
         "required": [field.name for field in fields if _is_required(field)],
         "unique_if_present": [field.name for field in fields if field.unique],

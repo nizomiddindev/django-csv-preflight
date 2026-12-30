@@ -135,3 +135,35 @@ class ModelRulesTests(unittest.TestCase):
                 error, _ = self.run_command(VALID_ROW, model=label)
                 self.assertIn(f"Unknown model: {label}", str(error))
                 self.assertEqual(error.returncode, 2)
+
+    def test_skipped_column_has_no_model_rules(self):
+        invalid = VALID_ROW | {"student_id": "S000001", "grade": "ninth", "language": ""}
+        columns = ["student_id", "grade", "language"]
+        _, lines = self.run_command(invalid, invalid, skip=columns[:2])
+        self.assertEqual(lines, [f"Line {line}: Required value is blank: language" for line in (2, 3)])
+        self.assertEqual(self.run_command(invalid, invalid, skip=columns), (None, ["CSV passed."]))
+
+    def test_skipped_column_can_be_missing(self):
+        row = {column: value for column, value in VALID_ROW.items() if column != "grade"}
+        self.assertEqual(self.run_command(row, skip=["grade"]), (None, ["CSV passed."]))
+
+    def test_options_still_apply_to_a_skipped_column(self):
+        _, lines = self.run_command(VALID_ROW | {"grade": ""}, required=["grade"], skip=["grade"])
+        self.assertEqual(lines, ["Line 2: Required value is blank: grade"])
+        _, lines = self.run_command(VALID_ROW, VALID_ROW, unique=["student_id"], skip=["student_id"])
+        self.assertEqual(lines, ["Line 3: Duplicate value in student_id (first seen on line 2)"])
+
+    def test_foreign_key_can_be_skipped(self):
+        for row in (VALID_ROW, VALID_ROW | {"school": "Demo School"}):
+            with self.subTest(columns=list(row)):
+                self.assertEqual(self.run_command(row, skip=["school"]), (None, ["CSV passed."]))
+
+    def test_skipping_an_unknown_field(self):
+        error, lines = self.run_command(VALID_ROW, skip=["grade", "grdae", "Name"])
+        self.assertIn("Not a field of csvpreflight.Student: grdae, Name", str(error))
+        self.assertEqual((error.returncode, lines), (2, []))
+
+    def test_skip_needs_a_model(self):
+        error, lines = self.run_command(VALID_ROW, model=None, skip=["grade"])
+        self.assertEqual(str(error), "--skip needs --model.")
+        self.assertEqual((error.returncode, lines), (2, []))
